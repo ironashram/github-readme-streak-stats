@@ -2,6 +2,10 @@
 
 declare(strict_types=1);
 
+define("MAX_CARD_WIDTH", 2000);
+define("MAX_CARD_HEIGHT", 2000);
+define("DEFAULT_BORDER_RADIUS", 4.5);
+
 /**
  * Convert date from Y-M-D to more human-readable format
  *
@@ -319,7 +323,7 @@ function getCardWidth(array $params, int $numColumns = 3): int
 {
     $defaultWidth = 495;
     $minimumWidth = 100 * $numColumns;
-    return max($minimumWidth, intval($params["card_width"] ?? $defaultWidth));
+    return min(MAX_CARD_WIDTH, max($minimumWidth, intval($params["card_width"] ?? $defaultWidth)));
 }
 
 /**
@@ -332,7 +336,16 @@ function getCardHeight(array $params): int
 {
     $defaultHeight = 195;
     $minimumHeight = 170;
-    return max($minimumHeight, intval($params["card_height"] ?? $defaultHeight));
+    return min(MAX_CARD_HEIGHT, max($minimumHeight, intval($params["card_height"] ?? $defaultHeight)));
+}
+
+function getBorderRadius(array $params): float
+{
+    $borderRadius = $params["border_radius"] ?? null;
+    if (!is_numeric($borderRadius)) {
+        return DEFAULT_BORDER_RADIUS;
+    }
+    return min(MAX_CARD_WIDTH, max(0, floatval($borderRadius)));
 }
 
 /**
@@ -386,7 +399,7 @@ function generateCard(array $stats, ?array $params = null): string
     $dateFormat = $params["date_format"] ?? ($localeTranslations["date_format"] ?? null);
 
     // read border_radius parameter, default to 4.5 if not set
-    $borderRadius = $params["border_radius"] ?? 4.5;
+    $borderRadius = getBorderRadius($params);
 
     $showTotalContributions = ($params["hide_total_contributions"] ?? "") !== "true";
     $showCurrentStreak = ($params["hide_current_streak"] ?? "") !== "true";
@@ -623,7 +636,7 @@ function generateErrorCard(string $message, ?array $params = null): string
     $theme = getRequestedTheme($params);
 
     // read border_radius parameter, default to 4.5 if not set
-    $borderRadius = $params["border_radius"] ?? 4.5;
+    $borderRadius = getBorderRadius($params);
 
     // read card_width parameter
     $cardWidth = getCardWidth($params);
@@ -875,5 +888,6 @@ function renderOutput(string|array $output, int $responseCode = 200): void
     // instead of broken images. The original error code is included in JSON responses.
     http_response_code(200);
     header("Content-Type: {$response["contentType"]}");
+    header("Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src data:;");
     exit($response["body"]);
 }

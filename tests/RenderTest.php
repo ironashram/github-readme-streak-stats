@@ -282,4 +282,31 @@ final class RenderTest extends TestCase
         $this->assertStringContainsString("fill='#aaaaaa'", $render);
         $this->assertStringContainsString("* Excluding Sun, Sat", $render);
     }
+
+    public function testBorderRadiusCannotInjectMarkup(): void
+    {
+        $this->testParams["border_radius"] = "5'/><script>alert(1)</script><rect rx='5";
+        foreach ([$this->testStats, "An unknown error occurred"] as $output) {
+            $render = generateOutput($output, $this->testParams)["body"];
+            $this->assertStringNotContainsString("<script", $render);
+            $this->assertStringContainsString("<rect width='495' height='195' rx='4.5'/>", $render);
+        }
+    }
+
+    public function testBorderRadiusIsClamped(): void
+    {
+        $this->assertSame(0.0, getBorderRadius(["border_radius" => "-5"]));
+        $this->assertSame(2000.0, getBorderRadius(["border_radius" => "1e999"]));
+        $this->assertSame(4.5, getBorderRadius(["border_radius" => ["5"]]));
+    }
+
+    public function testCardSizeIsCapped(): void
+    {
+        $this->testParams["card_width"] = "12000";
+        $this->testParams["card_height"] = "12000";
+        foreach ([$this->testStats, "An unknown error occurred"] as $output) {
+            $render = generateOutput($output, $this->testParams)["body"];
+            $this->assertStringContainsString("width='2000px' height='2000px'", $render);
+        }
+    }
 }

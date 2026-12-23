@@ -162,4 +162,17 @@ final class CacheTest extends TestCase
         $this->assertTrue($result);
         $this->assertTrue(is_dir(CACHE_DIR));
     }
+
+    public function testWritingCacheRemovesExpiredFiles(): void
+    {
+        setCachedStats("expireduser", [], ["totalContributions" => 1]);
+        $expired = getCacheFilePath(getCacheKey("expireduser", []));
+        touch($expired, time() - CACHE_DURATION - 60);
+        clearstatcache();
+
+        setCachedStats("freshuser", [], ["totalContributions" => 2]);
+
+        $this->assertFileDoesNotExist($expired);
+        $this->assertFileExists(getCacheFilePath(getCacheKey("freshuser", [])));
+    }
 }

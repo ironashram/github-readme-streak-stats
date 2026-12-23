@@ -16,45 +16,50 @@ function generateStreakStats(string $user, array $params = []): array
         throw new InvalidArgumentException("GitHub username is required.", 400);
     }
 
-    $startingYear = isset($params["starting_year"]) ? intval($params["starting_year"]) : null;
-    $mode = isset($params["mode"]) ? strval($params["mode"]) : null;
-    $excludeDaysRaw = isset($params["exclude_days"]) ? strval($params["exclude_days"]) : "";
-
-    // Build cache options based on request parameters
-    $cacheOptions = [
-        "starting_year" => $startingYear,
-        "mode" => $mode,
-        "exclude_days" => $excludeDaysRaw,
-    ];
+    $options = normalizeStatsOptions($params);
 
     // Check if cache is disabled
     $useCache = !isset($_SERVER["DISABLE_CACHE"]) || strtolower(strval($_SERVER["DISABLE_CACHE"])) !== "true";
 
     // Check for cached stats first (24 hour cache) unless cache is disabled
-    $cachedStats = $useCache ? getCachedStats($user, $cacheOptions) : null;
+    $cachedStats = $useCache ? getCachedStats($user, $options) : null;
 
     if (!statsMissingOrStale($cachedStats)) {
         return $cachedStats;
     }
 
     // Fetch fresh data from GitHub API
-    $contributionGraphs = getContributionGraphs($user, $startingYear);
+    $contributionGraphs = getContributionGraphs($user, $options["starting_year"]);
     $contributions = getContributionDates($contributionGraphs);
 
-    if ($mode === "weekly") {
+    if ($options["mode"] === "weekly") {
         $stats = getWeeklyContributionStats($contributions);
     } else {
-        // split and normalize excluded days
-        $excludeDays = normalizeDays(explode(",", $excludeDaysRaw));
-        $stats = getContributionStats($contributions, $excludeDays);
+        $stats = getContributionStats($contributions, $options["exclude_days"]);
     }
 
     // Cache the stats for 24 hours unless cache is disabled
     if ($useCache) {
-        setCachedStats($user, $cacheOptions, $stats);
+        setCachedStats($user, $options, $stats);
     }
 
     return $stats;
+}
+
+function normalizeStatsOptions(array $params): array
+{
+    $startingYear = intval($params["starting_year"] ?? 0);
+    $mode = ($params["mode"] ?? "") === "weekly" ? "weekly" : "daily";
+    $excludeDays = normalizeDays(explode(",", strval($params["exclude_days"] ?? "")));
+
+    return [
+        "starting_year" => $startingYear === 0 ? null : max(2005, min($startingYear, intval(date("Y")) - 1)),
+        "mode" => $mode,
+        "exclude_days" =>
+            $mode === "weekly"
+                ? []
+                : array_values(array_intersect(["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], $excludeDays)),
+    ];
 }
 
 /**

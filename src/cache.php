@@ -128,6 +128,8 @@ function setCachedStats(string $user, array $options, array $stats): bool
         return false;
     }
 
+    clearExpiredCache();
+
     $key = getCacheKey($user, $options);
     $filePath = getCacheFilePath($key);
 
